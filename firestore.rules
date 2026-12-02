@@ -1,0 +1,60 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isEnabledUser() {
+      return signedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isDisabled != true;
+    }
+    function isAdmin() {
+      return isEnabledUser()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    function isOwner(userId) { return signedIn() && request.auth.uid == userId; }
+
+    match /books/{bookId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+    match /categories/{categoryId} { allow read: if true; allow write: if isAdmin(); }
+    match /admin_activity/{activityId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin();
+      allow update, delete: if false;
+    }
+    match /orders/{orderId} {
+      allow read, update, delete: if isAdmin();
+      allow create: if signedIn()
+        && isEnabledUser()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'placed';
+      match /statusHistory/{entryId} {
+        allow read, write: if isAdmin();
+      }
+    }
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId)
+        && request.resource.data.role == 'customer';
+      allow update: if (isOwner(userId)
+          && isEnabledUser()
+          && request.resource.data.role == resource.data.role)
+        || isAdmin();
+      allow delete: if (isOwner(userId) && isEnabledUser()) || isAdmin();
+      match /cartItems/{itemId} {
+        allow read, write: if (isOwner(userId) && isEnabledUser()) || isAdmin();
+      }
+      match /favorites/{bookId} {
+        allow read, write: if (isOwner(userId) && isEnabledUser()) || isAdmin();
+      }
+      match /library/{bookId} {
+        allow read, write: if (isOwner(userId) && isEnabledUser()) || isAdmin();
+      }
+      match /orders/{orderId} {
+        allow read: if (isOwner(userId) && isEnabledUser()) || isAdmin();
+        allow create: if isOwner(userId) && isEnabledUser();
+        allow update, delete: if isAdmin();
+      }
+    }
+  }
+}

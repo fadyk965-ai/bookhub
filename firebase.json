@@ -1,0 +1,1 @@
+{"functions":[{"source":"functions"}],"firestore":{"rules":"firestore.rules","indexes":"firestore.indexes.json"},"storage":{"rules":"storage.rules"},"flutter":{"platforms":{"dart":{"lib/firebase_options.dart":{"projectId":"bookhub-99","configurations":{"web":"1:295939132855:web:c18fcf7725c565cff76c32"}}}}}}
